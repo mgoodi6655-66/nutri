@@ -54,10 +54,17 @@ input:focus,select:focus,button:focus-visible{outline:2px solid var(--acc);outli
 .note{font-size:12px;color:var(--mute);margin-top:10px}
 .warn{background:#FBEFD8;color:#6B4A0B;padding:10px 12px;border-radius:10px;font-size:13px;margin-top:10px}
 .scroll{overflow-x:auto}
+#ov{position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:20;display:flex;align-items:flex-end;justify-content:center}
+#ov[hidden]{display:none}
+.sheet{background:var(--card);width:100%;max-width:560px;max-height:92vh;overflow:auto;border-radius:20px 20px 0 0;padding:16px 16px calc(16px + env(safe-area-inset-bottom,0px))}
+footer.cr{text-align:center;color:var(--mute);font-size:13px;padding:6px 16px 0}
 </style>
+<script src="https://cdn.jsdelivr.net/npm/@zxing/library@0.21.3/umd/index.min.js" defer></script>
 </head>
 <body>
 <div class="wrap" id="app"></div>
+<footer class="cr">إعداد أبو غالية</footer>
+<div id="ov" hidden></div>
 <nav class="tabs" id="tabs" hidden></nav>
 <script>
 const FOODS=[
@@ -256,6 +263,7 @@ const MEALN=["الوجبة الأولى","الوجبة الثانية","الوج
 
 let S={profile:null,log:{},weights:[]};
 try{const r=localStorage.getItem("nutricalc.v1");if(r)S=JSON.parse(r)}catch(e){}
+S.custom=S.custom||[];
 const save=()=>{try{localStorage.setItem("nutricalc.v1",JSON.stringify(S))}catch(e){}};
 let tab="today",date=new Date().toISOString().slice(0,10);
 const $=s=>document.querySelector(s);
@@ -279,7 +287,7 @@ function calc(p){
   let weeks=null;if(Math.abs(wk)>0.05&&diff*wk>0)weeks=Math.ceil(diff/wk);
   return{bmr,tdee,kcal,prot,fat,carb,fiber:kcal/1000*14,bmi,wk,weeks,low};
 }
-const food=id=>FOODS[id];
+const food=id=>typeof id==="string"?(S.custom.find(x=>x.id===id)||{ar:"منتج محذوف",k:0,p:0,c:0,f:0}):FOODS[id];
 function dayItems(){return S.log[date]||(S.log[date]=[])}
 function tot(items){return items.reduce((t,i)=>{const f=food(i.id),m=i.g/100;t.k+=f.k*m;t.p+=f.p*m;t.c+=f.c*m;t.f+=f.f*m;return t},{k:0,p:0,c:0,f:0})}
 
@@ -326,8 +334,8 @@ function todayView(){
     const mi=items.map((x,idx)=>({...x,idx})).filter(x=>x.m===m);
     const MT=tot(mi);
     h+=`<div class="card"><div class="mh"><h2>${MEALN[m]}</h2><span class="pill">${r0(MT.k)} سعرة · ب ${r0(MT.p)} · ك ${r0(MT.c)} · د ${r0(MT.f)}</span></div>
-    ${mi.map(x=>{const f=food(x.id),mm=x.g/100;return `<div class="item"><div class="nm">${f.ar}<small>${r0(f.k*mm)} سعرة · ب ${r1(f.p*mm)} · ك ${r1(f.c*mm)} · د ${r1(f.f*mm)}</small></div><input type="number" inputmode="decimal" min="0" value="${x.g}" data-g="${x.idx}" aria-label="الكمية بالجرام"><small>غ</small><button class="x" data-del="${x.idx}" aria-label="حذف">×</button></div>`}).join("")}
-    <input type="search" placeholder="ابحث عن طعام (عربي أو English)" data-q="${m}" style="margin-top:10px"><div id="res${m}"></div></div>`;
+    ${mi.map(x=>{const f=food(x.id),mm=x.g/100;return `<div class="item"><div class="nm">${f.ar}<small>${r0(f.k*mm)} سعرة · ب ${r1(f.p*mm)} · ك ${r1(f.c*mm)} · د ${r1(f.f*mm)}</small></div>${f.sv?`<input type="number" inputmode="decimal" min="0" step="0.5" value="${r1(x.g/f.sv)}" data-sv="${x.idx}" aria-label="عدد الحصص"><small>حصة</small>`:""}<input type="number" inputmode="decimal" min="0" value="${x.g}" data-g="${x.idx}" aria-label="الكمية بالجرام"><small>غ</small><button class="x" data-del="${x.idx}" aria-label="حذف">×</button></div>`}).join("")}
+    <div class="row" style="grid-template-columns:1fr auto;margin-top:10px"><input type="search" placeholder="ابحث عن طعام (عربي أو English)" data-q="${m}"><button class="btn ghost sm" type="button" data-scan="${m}">مسح باركود</button></div><div id="res${m}"></div></div>`;
   }
   return h;
 }
@@ -361,8 +369,10 @@ document.addEventListener("click",e=>{
   const t=e.target;
   if(t.dataset.tab){tab=t.dataset.tab;render();window.scrollTo(0,0)}
   else if(t.dataset.del!==undefined){dayItems().splice(+t.dataset.del,1);save();render()}
-  else if(t.dataset.add!==undefined){const [m,id]=t.dataset.add.split(",").map(Number);dayItems().push({m,id,g:100});save();render()}
-  else if(t.closest("[data-add]")){const [m,id]=t.closest("[data-add]").dataset.add.split(",").map(Number);dayItems().push({m,id,g:100});save();render()}
+  else if(t.closest("[data-add]")){const [m,id]=t.closest("[data-add]").dataset.add.split(",");const pid=/^\d+$/.test(id)?+id:id;dayItems().push({m:+m,id:pid,g:food(pid).sv||100});save();render()}
+  else if(t.dataset.scan!==undefined){openScan(+t.dataset.scan)}
+  else if(t.dataset.sc==="close"){closeOv()}
+  else if(t.dataset.sc==="go"){lookup($("#bcm").value)}
   else if(t.id==="addw"){const v=+$("#wv").value,d=$("#wd").value;if(v>20&&d){S.weights=S.weights.filter(x=>x.d!==d);S.weights.push({d,w:v});save();render()}}
   else if(t.id==="copyprev"){const prev=new Date(date);prev.setDate(prev.getDate()-1);const k=prev.toISOString().slice(0,10);if(S.log[k]&&S.log[k].length){S.log[date]=JSON.parse(JSON.stringify(S.log[k]));save();render()}else alert("لا يوجد سجل لليوم السابق.")}
   else if(t.id==="exp"){let csv="\ufeffالتاريخ,الوجبة,الطعام,الكمية غ,سعرات,بروتين,كارب,دهون\n";Object.keys(S.log).sort().forEach(d=>S.log[d].forEach(x=>{const f=food(x.id),m=x.g/100;csv+=[d,MEALN[x.m],f.ar,x.g,r0(f.k*m),r1(f.p*m),r1(f.c*m),r1(f.f*m)].join(",")+"\n"}));const a=document.createElement("a");a.href="data:text/csv;charset=utf-8,"+encodeURIComponent(csv);a.download="nutricalc.csv";a.click()}
@@ -372,7 +382,7 @@ document.addEventListener("input",e=>{
   if(t.dataset.q!==undefined){
     const m=+t.dataset.q,q=t.value.trim().toLowerCase(),box=$("#res"+m);
     if(!q){box.innerHTML="";return}
-    const res=FOODS.filter(f=>f.ar.includes(q)||f.en.toLowerCase().includes(q)||f.cat.includes(q)).slice(0,8);
+    const res=[...S.custom,...FOODS].filter(f=>f.ar.includes(q)||(f.en||"").toLowerCase().includes(q)||f.cat.includes(q)).slice(0,8);
     box.innerHTML=res.length?`<div class="res">${res.map(f=>`<div data-add="${m},${f.id}">${f.ar} <small>${f.en} · ${f.k} سعرة/100غ</small></div>`).join("")}</div>`:`<p class="note">لا توجد نتائج.</p>`;
   }else if(t.dataset.g!==undefined){
     const v=Math.max(0,+t.value||0);dayItems()[+t.dataset.g].g=v;save();
@@ -381,6 +391,61 @@ document.addEventListener("input",e=>{
   }
 });
 document.addEventListener("change",e=>{if(e.target.id==="dt"&&e.target.value){date=e.target.value;render()}});
+document.addEventListener("change",e=>{const t=e.target;if(t.dataset.sv===undefined)return;const it=dayItems()[+t.dataset.sv],sv=it&&food(it.id).sv;if(!sv)return;it.g=r1(Math.max(0,+t.value||0)*sv);save();const sc=window.scrollY;render();window.scrollTo(0,sc)});
+let scanMeal=0,reader=null;
+const clean=s=>String(s??"").replace(/[<>&"'`,]/g," ").replace(/ +/g," ").trim();
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+function stopCam(){try{reader&&reader.reset()}catch(e){}reader=null}
+function closeOv(){stopCam();const o=$("#ov");o.hidden=true;o.innerHTML=""}
+const st=t=>{const e=$("#scs");if(e)e.textContent=t};
+function openScan(m){
+  scanMeal=m;const o=$("#ov");o.hidden=false;
+  o.innerHTML=`<div class="sheet"><div class="mh"><h2>مسح باركود</h2><button class="x" type="button" data-sc="close" aria-label="إغلاق">×</button></div><video id="vid" playsinline muted autoplay style="width:100%;border-radius:12px;background:#000;aspect-ratio:4/3;object-fit:cover"></video><p class="note" id="scs">وجّه الكاميرا نحو الباركود</p><div class="row" style="grid-template-columns:1fr auto"><input id="bcm" inputmode="numeric" placeholder="أو اكتب رقم الباركود"><button class="btn sm" type="button" data-sc="go">بحث</button></div></div>`;
+  startCam();
+}
+async function startCam(){
+  try{
+    if(!window.ZXing||!navigator.mediaDevices)throw 0;
+    reader=new ZXing.BrowserMultiFormatReader();
+    await reader.decodeFromConstraints({video:{facingMode:{ideal:"environment"}}},"vid",res=>{if(res&&reader){const t=res.getText();stopCam();lookup(t)}});
+  }catch(e){st("تعذّر تشغيل الكاميرا. اسمح للمتصفح باستخدامها، أو اكتب الرقم يدوياً.")}
+}
+async function lookup(raw){
+  const code=String(raw).replace(/\D/g,"");
+  if(code.length<6){st("رقم الباركود غير صحيح.");return}
+  stopCam();
+  const saved=S.custom.find(x=>x.bc===code);
+  if(saved){showForm(saved,code,"منتج محفوظ عندك. راجع القيم قبل الإضافة.");return}
+  st("جارٍ البحث عن المنتج...");
+  let p=null,net=false;
+  try{
+    const r=await fetch("https://world.openfoodfacts.org/api/v2/product/"+code+".json?fields=product_name,product_name_ar,brands,nutriments,serving_quantity");
+    const j=await r.json();if(j.status===1)p=j.product;
+  }catch(e){net=true}
+  if(p){
+    const n=p.nutriments||{};
+    const kc=n["energy-kcal_100g"]??(n.energy_100g?n.energy_100g/4.184:"");
+    showForm({ar:clean(p.product_name_ar||p.product_name||""),k:kc,p:n.proteins_100g,c:n.carbohydrates_100g,f:n.fat_100g,sv:parseFloat(p.serving_quantity)||""},code,"المصدر: Open Food Facts (بيانات يضيفها متطوعون وقد تكون ناقصة). راجع القيم مع الملصق قبل الإضافة.");
+  }else showForm({ar:"",k:"",p:"",c:"",f:"",sv:""},code,net?"تعذّر الاتصال بقاعدة المنتجات. اكتب القيم من الملصق (لكل 100 غرام).":"المنتج غير موجود في القاعدة. اكتب القيم من الملصق (لكل 100 غرام) وسيُحفظ على جهازك.");
+}
+function showForm(p,code,msg){
+  const v=x=>x===undefined||x===null||x===""||isNaN(x)?"":r1(+x);
+  const hs=!!+p.sv,inp=(n,l,val)=>`<div><label>${l}</label><input name="${n}" type="number" min="0" step="any" inputmode="decimal" required value="${v(val)}"></div>`;
+  const o=$("#ov");o.hidden=false;
+  o.innerHTML=`<div class="sheet"><div class="mh"><h2>بيانات المنتج</h2><button class="x" type="button" data-sc="close" aria-label="إغلاق">×</button></div><p class="note" style="margin-top:0">${msg}</p><form id="pform" data-bc="${code}" data-id="${esc(p.id||"")}"><label>الاسم</label><input name="ar" required value="${esc(p.ar)}"><div class="row">${inp("k","سعرات / 100غ",p.k)}${inp("p","بروتين / 100غ",p.p)}</div><div class="row">${inp("c","كربوهيدرات / 100غ",p.c)}${inp("f","دهون / 100غ",p.f)}</div><label>وزن الحصة بالغرام (اختياري، مثل حبة سنيكرز)</label><input name="sv" type="number" min="0" step="any" inputmode="decimal" value="${v(p.sv)}"><div class="row"><div><label>الكمية</label><input name="amt" type="number" min="0" step="any" inputmode="decimal" required value="${hs?1:100}"></div><div><label>الوحدة</label><select name="unit"><option value="s" ${hs?"selected":""}>حصة</option><option value="g" ${hs?"":"selected"}>غرام</option></select></div></div><button class="btn" type="submit">إضافة للوجبة</button></form></div>`;
+}
+document.addEventListener("submit",e=>{
+  if(e.target.id!=="pform")return;e.preventDefault();
+  const f=new FormData(e.target),n=k=>+f.get(k)||0,sv=n("sv"),amt=n("amt"),unit=f.get("unit");
+  if(!(amt>0))return;
+  if(unit==="s"&&!sv){alert("أدخل وزن الحصة بالغرام، أو اختر الوحدة غرام.");return}
+  const bc=e.target.dataset.bc,eid=e.target.dataset.id;
+  const vals={ar:clean(f.get("ar")).slice(0,60)||"منتج",en:"",k:n("k"),p:n("p"),c:n("c"),f:n("f"),sv:sv,cat:"منتجاتي",bc:bc};
+  let prod=eid?S.custom.find(x=>x.id===eid):null;
+  if(prod)Object.assign(prod,vals);else{prod=Object.assign({id:"c"+Date.now()},vals);S.custom.unshift(prod)}
+  dayItems().push({m:scanMeal,id:prod.id,g:r1(unit==="s"?amt*sv:amt)});
+  save();closeOv();render();
+});
 render();
 </script>
 </body>
