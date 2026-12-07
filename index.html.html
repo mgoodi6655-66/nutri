@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>حاسبتك الغذائية</title>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#F1F4F2;--card:#FFFFFF;--ink:#16261F;--mute:#66766E;--line:#DDE4E0;--acc:#1E7A5A;--accsoft:#DDEFE7;--p:#C9573A;--c:#D79A2B;--f:#4C7FB5;--k:#1E7A5A;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0F1A15;--card:#17251E;--ink:#E7F0EB;--mute:#93A59B;--line:#27382F;--accsoft:#1D3A2E;--acc:#3DBA8C}}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font-family:"IBM Plex Sans Arabic",Tahoma,Arial,sans-serif;line-height:1.6;padding-bottom:84px}
+.wrap{max-width:720px;margin:0 auto;padding:16px}
+h1{font-size:26px;margin:8px 0 4px;font-weight:700}
+h2{font-size:17px;margin:0 0 10px;font-weight:600}
+p.sub{color:var(--mute);margin:0 0 16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;margin-bottom:14px}
+label{display:block;font-size:13px;color:var(--mute);margin:10px 0 4px}
+input,select,button{font:inherit;color:inherit}
+input,select{width:100%;padding:11px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg)}
+input:focus,select:focus,button:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.btn{background:var(--acc);color:#fff;border:0;border-radius:12px;padding:12px 18px;font-weight:600;cursor:pointer;width:100%;margin-top:14px}
+.btn.ghost{background:transparent;color:var(--acc);border:1px solid var(--acc)}
+.btn.sm{width:auto;margin:0;padding:6px 12px;font-size:13px}
+.tabs{position:fixed;bottom:0;inset-inline:0;background:var(--card);border-top:1px solid var(--line);display:flex;padding-bottom:env(safe-area-inset-bottom,0px);z-index:5}
+.tabs button{flex:1;background:none;border:0;padding:14px 4px;color:var(--mute);font-weight:500;cursor:pointer}
+.tabs button.on{color:var(--acc);font-weight:700;box-shadow:inset 0 3px 0 var(--acc)}
+.rings{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;text-align:center}
+.ring{position:relative}
+.ring svg{width:100%;max-width:92px;transform:rotate(-90deg)}
+.ring .v{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:15px;font-weight:700;line-height:1.1}
+.ring .v small{font-weight:400;font-size:10px;color:var(--mute)}
+.ring .n{font-size:12px;color:var(--mute);margin-top:2px}
+.hero{display:flex;align-items:baseline;gap:8px;margin-bottom:12px}
+.hero b{font-size:34px}
+.item{display:flex;align-items:center;gap:8px;padding:8px 0;border-top:1px solid var(--line)}
+.item .nm{flex:1;min-width:0}
+.item .nm small{display:block;color:var(--mute);font-size:12px}
+.item input{width:76px;text-align:center;padding:7px}
+.x{background:none;border:0;color:var(--mute);font-size:20px;cursor:pointer;padding:4px 8px}
+.res{border:1px solid var(--line);border-radius:10px;margin-top:6px;max-height:220px;overflow:auto;background:var(--card)}
+.res div{padding:9px 12px;border-bottom:1px solid var(--line);cursor:pointer}
+.res div:hover{background:var(--accsoft)}
+.res small{color:var(--mute)}
+.mh{display:flex;justify-content:space-between;align-items:center}
+.pill{background:var(--accsoft);color:var(--acc);padding:2px 10px;border-radius:99px;font-size:12px;font-weight:600}
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.stat{background:var(--bg);border-radius:12px;padding:12px}
+.stat b{display:block;font-size:20px}
+.stat span{color:var(--mute);font-size:12px}
+.note{font-size:12px;color:var(--mute);margin-top:10px}
+.warn{background:#FBEFD8;color:#6B4A0B;padding:10px 12px;border-radius:10px;font-size:13px;margin-top:10px}
+.scroll{overflow-x:auto}
+</style>
+</head>
+<body>
+<div class="wrap" id="app"></div>
+<nav class="tabs" id="tabs" hidden></nav>
+<script>
+const FOODS=[
+["صدر دجاج مطبوخ","Chicken breast, cooked",165,31,0,3.6,"دجاج ولحوم"],
+["صدر دجاج نيء","Chicken breast, raw",120,22.5,0,2.6,"دجاج ولحوم"],
+["صدر ديك رومي مطبوخ","Turkey breast, cooked",135,30,0,1,"دجاج ولحوم"],
+["ستيك لحم بقري مطبوخ","Beef sirloin, cooked",206,29,0,9,"دجاج ولحوم"],
+["لحم بقري مفروم مطبوخ","Ground beef, cooked",250,26,0,15,"دجاج ولحوم"],
+["سلمون مطبوخ","Salmon, cooked",206,22,0,12,"أسماك"],
+["تونة معلبة بالماء","Tuna in water, canned",116,26,0,0.8,"أسماك"],
+["سردين معلب بالزيت","Sardines in oil, canned",208,25,0,11,"أسماك"],
+["روبيان مطبوخ","Shrimp, cooked",99,24,0.2,0.3,"أسماك"],
+["بيضة كاملة مسلوقة","Egg, boiled",155,13,1.1,11,"ألبان وبيض"],
+["بياض بيض","Egg white",52,11,0.7,0.2,"ألبان وبيض"],
+["زبادي يوناني قليل الدسم","Greek yogurt, low fat",59,10,3.6,0.4,"ألبان وبيض"],
+["حليب كامل الدسم","Whole milk",61,3.2,4.8,3.3,"ألبان وبيض"],
+["جبن شيدر","Cheddar cheese",403,25,1.3,33,"ألبان وبيض"],
+["جبن قريش","Cottage cheese",98,11,3.4,4.3,"ألبان وبيض"],
+["عدس مطبوخ","Lentils, cooked",116,9,20,0.4,"بقوليات"],
+["حمص مطبوخ","Chickpeas, cooked",164,8.9,27,2.6,"بقوليات"],
+["فول مطبوخ","Fava beans, cooked",110,7.6,19.7,0.4,"بقوليات"],
+["أرز أبيض مطبوخ","White rice, cooked",130,2.7,28,0.3,"نشويات"],
+["أرز بني مطبوخ","Brown rice, cooked",123,2.7,26,1,"نشويات"],
+["بطاطس مسلوقة","Potato, boiled",87,1.9,20,0.1,"نشويات"],
+["بطاطا حلوة مشوية","Sweet potato, baked",90,2,21,0.2,"نشويات"],
+["شوفان جاف","Oats, dry",389,17,66,6.9,"نشويات"],
+["خبز أبيض","White bread",265,9,49,3.2,"نشويات"],
+["خبز بر","Whole wheat bread",247,13,41,3.4,"نشويات"],
+["مكرونة مطبوخة","Pasta, cooked",158,5.8,31,0.9,"نشويات"],
+["برغل مطبوخ","Bulgur, cooked",83,3.1,19,0.2,"نشويات"],
+["كينوا مطبوخة","Quinoa, cooked",120,4.4,21,1.9,"نشويات"],
+["موز","Banana",89,1.1,23,0.3,"فواكه وخضار"],
+["تفاح","Apple",52,0.3,14,0.2,"فواكه وخضار"],
+["تمر","Dates",282,2.5,75,0.4,"فواكه وخضار"],
+["خيار","Cucumber",15,0.7,3.6,0.1,"فواكه وخضار"],
+["طماطم","Tomato",18,0.9,3.9,0.2,"فواكه وخضار"],
+["زيت زيتون","Olive oil",884,0,0,100,"دهون ومكسرات"],
+["أفوكادو","Avocado",160,2,8.5,14.7,"دهون ومكسرات"],
+["لوز","Almonds",579,21,22,50,"دهون ومكسرات"],
+["فول سوداني","Peanuts",567,26,16,49,"دهون ومكسرات"],
+["زبدة فول سوداني","Peanut butter",588,25,20,50,"دهون ومكسرات"],
+["طحينة","Tahini",595,17,21,54,"دهون ومكسرات"],
+["زبدة","Butter",717,0.9,0.1,81,"دهون ومكسرات"]
+].map((a,i)=>({id:i,ar:a[0],en:a[1],k:a[2],p:a[3],c:a[4],f:a[5],cat:a[6]}));
+
+const ACT=[["خامل (بدون تمارين)",1.2],["نشاط خفيف",1.375],["نشاط متوسط",1.55],["نشاط مرتفع",1.725],["نشاط مرتفع جداً",1.9]];
+const GOALS=[["خسارة الدهون",-0.2,2.0],["المحافظة على الوزن",0,1.6],["زيادة الوزن",0.1,1.8],["بناء العضلات وإعادة التشكيل",-0.05,2.0]];
+const MEALN=["الوجبة الأولى","الوجبة الثانية","الوجبة الثالثة","الوجبة الرابعة","الوجبة الخامسة","الوجبة السادسة"];
+
+let S={profile:null,log:{},weights:[]};
+try{const r=localStorage.getItem("nutricalc.v1");if(r)S=JSON.parse(r)}catch(e){}
+const save=()=>{try{localStorage.setItem("nutricalc.v1",JSON.stringify(S))}catch(e){}};
+let tab="today",date=new Date().toISOString().slice(0,10);
+const $=s=>document.querySelector(s);
+const r0=n=>Math.round(n);
+const r1=n=>Math.round(n*10)/10;
+
+function calc(p){
+  const bmr=10*p.weight+6.25*p.height-5*p.age+(p.sex==="m"?5:-161);
+  const tdee=bmr*ACT[p.act][1];
+  const g=GOALS[p.goal];
+  const adj=p.adj!==""&&p.adj!=null&&!isNaN(p.adj)?p.adj/100:g[1];
+  let kcal=tdee*(1+adj);
+  const floor=p.sex==="m"?1500:1200;
+  let low=false;if(kcal<floor){kcal=floor;low=true}
+  const prot=p.weight*g[2];
+  const fat=Math.max(p.weight*0.8,kcal*0.2/9);
+  const carb=Math.max(0,(kcal-prot*4-fat*9)/4);
+  const bmi=p.weight/Math.pow(p.height/100,2);
+  const wk=(kcal-tdee)*7/7700;
+  const diff=p.target-p.weight;
+  let weeks=null;if(Math.abs(wk)>0.05&&diff*wk>0)weeks=Math.ceil(diff/wk);
+  return{bmr,tdee,kcal,prot,fat,carb,fiber:kcal/1000*14,bmi,wk,weeks,low};
+}
+const food=id=>FOODS[id];
+function dayItems(){return S.log[date]||(S.log[date]=[])}
+function tot(items){return items.reduce((t,i)=>{const f=food(i.id),m=i.g/100;t.k+=f.k*m;t.p+=f.p*m;t.c+=f.c*m;t.f+=f.f*m;return t},{k:0,p:0,c:0,f:0})}
+
+function ring(label,val,target,color,unit){
+  const R=36,C=2*Math.PI*R,pc=target>0?Math.min(1,val/target):0,over=val>target*1.05;
+  return `<div class="ring"><svg viewBox="0 0 92 92"><circle cx="46" cy="46" r="${R}" fill="none" stroke="var(--line)" stroke-width="9"/><circle cx="46" cy="46" r="${R}" fill="none" stroke="${over?'#B3361F':color}" stroke-width="9" stroke-linecap="round" stroke-dasharray="${C}" stroke-dashoffset="${C*(1-pc)}"/></svg><div class="v">${r0(val)}<small>/ ${r0(target)}${unit}</small></div><div class="n">${label}<br>متبقي ${r0(Math.max(0,target-val))}</div></div>`;
+}
+
+function render(){
+  const app=$("#app"),tabs=$("#tabs");
+  if(!S.profile){tabs.hidden=true;app.innerHTML=setupView();return}
+  tabs.hidden=false;
+  tabs.innerHTML=[["today","اليوم"],["progress","التقدم"],["me","ملفي"]].map(([k,n])=>`<button class="${tab===k?'on':''}" data-tab="${k}">${n}</button>`).join("");
+  app.innerHTML=tab==="today"?todayView():tab==="progress"?progressView():setupView(true);
+}
+
+function setupView(edit){
+  const p=S.profile||{sex:"m",age:"",height:"",weight:"",target:"",act:1,goal:0,meals:3,adj:""};
+  const o=(arr,sel)=>arr.map((a,i)=>`<option value="${i}" ${i==sel?"selected":""}>${a[0]}</option>`).join("");
+  return `<h1>${edit?"ملفي":"حاسبتك الغذائية"}</h1><p class="sub">${edit?"عدّل بياناتك وسيُعاد حساب احتياجك.":"أدخل بياناتك مرة واحدة، ونحسب لك السعرات والماكروز، وتتابع يومك بسهولة."}</p>
+  <form class="card" id="pf">
+  <div class="row"><div><label>الجنس</label><select name="sex"><option value="m" ${p.sex==="m"?"selected":""}>ذكر</option><option value="f" ${p.sex==="f"?"selected":""}>أنثى</option></select></div>
+  <div><label>العمر</label><input name="age" type="number" inputmode="numeric" min="14" max="90" required value="${p.age}"></div></div>
+  <div class="row"><div><label>الطول (سم)</label><input name="height" type="number" inputmode="decimal" min="120" max="230" required value="${p.height}"></div>
+  <div><label>الوزن (كجم)</label><input name="weight" type="number" inputmode="decimal" step="0.1" min="30" max="300" required value="${p.weight}"></div></div>
+  <label>الوزن المستهدف (كجم)</label><input name="target" type="number" inputmode="decimal" step="0.1" required value="${p.target}">
+  <label>مستوى النشاط</label><select name="act">${o(ACT,p.act)}</select>
+  <label>الهدف</label><select name="goal">${o(GOALS,p.goal)}</select>
+  <div class="row"><div><label>عدد الوجبات يومياً</label><select name="meals">${[1,2,3,4,5,6].map(n=>`<option ${n==p.meals?"selected":""}>${n}</option>`).join("")}</select></div>
+  <div><label>عجز/فائض % (اختياري)</label><input name="adj" type="number" inputmode="decimal" step="1" min="-30" max="25" placeholder="تلقائي" value="${p.adj}"></div></div>
+  <button class="btn" type="submit">${edit?"حفظ التعديلات":"احسب احتياجي وابدأ"}</button>
+  <p class="note">الأرقام تقديرية وليست نصيحة طبية، وتحتاج تعديلاً حسب تغير وزنك الفعلي. للحالات الصحية استشر مختصاً.</p>
+  </form>
+  ${edit?`<p class="note">بياناتك محفوظة على هذا الجهاز فقط ولا يراها أحد من العائلة.</p>`:`<p class="note">بياناتك تُحفظ على جهازك فقط، ولكل فرد من العائلة حسابه الخاص على جهازه.</p>`}`;
+}
+
+function todayView(){
+  const c=calc(S.profile),items=dayItems(),T=tot(items),n=S.profile.meals;
+  const dateNav=`<div class="row" style="margin-bottom:12px"><input type="date" id="dt" value="${date}"><button class="btn ghost" style="margin:0" id="copyprev">نسخ من اليوم السابق</button></div>`;
+  let h=`<h1>اليوم</h1>${dateNav}
+  <div class="card"><div class="hero"><b>${r0(Math.max(0,c.kcal-T.k))}</b><span class="sub" style="margin:0">سعرة متبقية من ${r0(c.kcal)} (مستهلك ${r0(T.k)})</span></div>
+  <div class="rings">${ring("سعرات",T.k,c.kcal,"var(--k)","")}${ring("بروتين",T.p,c.prot,"var(--p)","غ")}${ring("كارب",T.c,c.carb,"var(--c)","غ")}${ring("دهون",T.f,c.fat,"var(--f)","غ")}</div></div>`;
+  for(let m=0;m<n;m++){
+    const mi=items.map((x,idx)=>({...x,idx})).filter(x=>x.m===m);
+    const MT=tot(mi);
+    h+=`<div class="card"><div class="mh"><h2>${MEALN[m]}</h2><span class="pill">${r0(MT.k)} سعرة · ب ${r0(MT.p)} · ك ${r0(MT.c)} · د ${r0(MT.f)}</span></div>
+    ${mi.map(x=>{const f=food(x.id),mm=x.g/100;return `<div class="item"><div class="nm">${f.ar}<small>${r0(f.k*mm)} سعرة · ب ${r1(f.p*mm)} · ك ${r1(f.c*mm)} · د ${r1(f.f*mm)}</small></div><input type="number" inputmode="decimal" min="0" value="${x.g}" data-g="${x.idx}" aria-label="الكمية بالجرام"><small>غ</small><button class="x" data-del="${x.idx}" aria-label="حذف">×</button></div>`}).join("")}
+    <input type="search" placeholder="ابحث عن طعام (عربي أو English)" data-q="${m}" style="margin-top:10px"><div id="res${m}"></div></div>`;
+  }
+  return h;
+}
+
+function progressView(){
+  const c=calc(S.profile),W=[...S.weights].sort((a,b)=>a.d.localeCompare(b.d));
+  const last=W.length?W[W.length-1].w:S.profile.weight;
+  const last7=W.slice(-7),avg=last7.length?last7.reduce((s,x)=>s+x.w,0)/last7.length:null;
+  let chart="";
+  if(W.length>=2){
+    const pts=W.slice(-30),min=Math.min(...pts.map(x=>x.w))-1,max=Math.max(...pts.map(x=>x.w))+1;
+    const xy=pts.map((x,i)=>[20+i*(300/(pts.length-1)),110-(x.w-min)/(max-min)*100]);
+    chart=`<div class="scroll"><svg viewBox="0 0 340 125" style="width:100%"><polyline fill="none" stroke="var(--acc)" stroke-width="2.5" points="${xy.map(p=>p.join(",")).join(" ")}"/>${xy.map(p=>`<circle cx="${p[0]}" cy="${p[1]}" r="3" fill="var(--acc)"/>`).join("")}<text x="2" y="14" font-size="10" fill="var(--mute)">${r1(max)}</text><text x="2" y="118" font-size="10" fill="var(--mute)">${r1(min)}</text></svg></div>`;
+  }
+  const hist=Object.keys(S.log).sort().reverse().slice(0,14).map(d=>{const t=tot(S.log[d]);return t.k>0?`<tr><td>${d}</td><td>${r0(t.k)}</td><td>${r0(t.p)}</td><td>${r0(t.c)}</td><td>${r0(t.f)}</td></tr>`:""}).join("");
+  return `<h1>التقدم</h1>
+  <div class="card"><h2>تسجيل الوزن</h2><div class="row"><input type="date" id="wd" value="${new Date().toISOString().slice(0,10)}"><input type="number" id="wv" inputmode="decimal" step="0.1" placeholder="الوزن (كجم)"></div><button class="btn" id="addw">حفظ الوزن</button></div>
+  <div class="card"><div class="stats"><div class="stat"><b>${r1(last)}</b><span>آخر وزن (كجم)</span></div><div class="stat"><b>${avg?r1(avg):"—"}</b><span>متوسط آخر 7 تسجيلات</span></div><div class="stat"><b>${r1(S.profile.target)}</b><span>الوزن المستهدف</span></div><div class="stat"><b>${r1(Math.abs(last-S.profile.target))}</b><span>المتبقي للهدف (كجم)</span></div></div>${chart||'<p class="note">سجّل وزنين على الأقل ليظهر الرسم البياني.</p>'}<p class="note">لا تحكم على تقدمك بوزن يوم واحد؛ الوزن يتذبذب يومياً، والمتوسط الأسبوعي أدق.</p></div>
+  <div class="card"><h2>سجل التغذية</h2>${hist?`<div class="scroll"><table style="width:100%;text-align:center;border-collapse:collapse"><tr style="color:var(--mute)"><th>اليوم</th><th>سعرات</th><th>بروتين</th><th>كارب</th><th>دهون</th></tr>${hist}</table></div><button class="btn ghost" id="exp">تصدير CSV</button>`:'<p class="note">لا يوجد سجل بعد.</p>'}</div>`;
+}
+
+document.addEventListener("submit",e=>{
+  if(e.target.id!=="pf")return;e.preventDefault();
+  const f=new FormData(e.target),p={sex:f.get("sex"),age:+f.get("age"),height:+f.get("height"),weight:+f.get("weight"),target:+f.get("target"),act:+f.get("act"),goal:+f.get("goal"),meals:+f.get("meals"),adj:f.get("adj")===""?"":+f.get("adj")};
+  const first=!S.profile;S.profile=p;
+  if(first||!S.weights.length)S.weights.push({d:new Date().toISOString().slice(0,10),w:p.weight});
+  save();tab="today";render();window.scrollTo(0,0);
+  if(calc(p).low)setTimeout(()=>alert("السعرات المحسوبة أقل من الحد الأدنى المعتاد، فتم رفعها إليه. يفضّل استشارة مختص."),50);
+});
+document.addEventListener("click",e=>{
+  const t=e.target;
+  if(t.dataset.tab){tab=t.dataset.tab;render();window.scrollTo(0,0)}
+  else if(t.dataset.del!==undefined){dayItems().splice(+t.dataset.del,1);save();render()}
+  else if(t.dataset.add!==undefined){const [m,id]=t.dataset.add.split(",").map(Number);dayItems().push({m,id,g:100});save();render()}
+  else if(t.closest("[data-add]")){const [m,id]=t.closest("[data-add]").dataset.add.split(",").map(Number);dayItems().push({m,id,g:100});save();render()}
+  else if(t.id==="addw"){const v=+$("#wv").value,d=$("#wd").value;if(v>20&&d){S.weights=S.weights.filter(x=>x.d!==d);S.weights.push({d,w:v});save();render()}}
+  else if(t.id==="copyprev"){const prev=new Date(date);prev.setDate(prev.getDate()-1);const k=prev.toISOString().slice(0,10);if(S.log[k]&&S.log[k].length){S.log[date]=JSON.parse(JSON.stringify(S.log[k]));save();render()}else alert("لا يوجد سجل لليوم السابق.")}
+  else if(t.id==="exp"){let csv="\ufeffالتاريخ,الوجبة,الطعام,الكمية غ,سعرات,بروتين,كارب,دهون\n";Object.keys(S.log).sort().forEach(d=>S.log[d].forEach(x=>{const f=food(x.id),m=x.g/100;csv+=[d,MEALN[x.m],f.ar,x.g,r0(f.k*m),r1(f.p*m),r1(f.c*m),r1(f.f*m)].join(",")+"\n"}));const a=document.createElement("a");a.href="data:text/csv;charset=utf-8,"+encodeURIComponent(csv);a.download="nutricalc.csv";a.click()}
+});
+document.addEventListener("input",e=>{
+  const t=e.target;
+  if(t.dataset.q!==undefined){
+    const m=+t.dataset.q,q=t.value.trim().toLowerCase(),box=$("#res"+m);
+    if(!q){box.innerHTML="";return}
+    const res=FOODS.filter(f=>f.ar.includes(q)||f.en.toLowerCase().includes(q)||f.cat.includes(q)).slice(0,8);
+    box.innerHTML=res.length?`<div class="res">${res.map(f=>`<div data-add="${m},${f.id}">${f.ar} <small>${f.en} · ${f.k} سعرة/100غ</small></div>`).join("")}</div>`:`<p class="note">لا توجد نتائج.</p>`;
+  }else if(t.dataset.g!==undefined){
+    const v=Math.max(0,+t.value||0);dayItems()[+t.dataset.g].g=v;save();
+    const act=t.dataset.g,sc=window.scrollY;render();
+    const el=document.querySelector(`[data-g="${act}"]`);if(el){el.focus();const l=el.value.length;try{el.setSelectionRange(l,l)}catch(_){}}window.scrollTo(0,sc);
+  }
+});
+document.addEventListener("change",e=>{if(e.target.id==="dt"&&e.target.value){date=e.target.value;render()}});
+render();
+</script>
+</body>
+</html>
